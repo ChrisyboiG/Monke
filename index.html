@@ -194,7 +194,7 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.03);
   g.plane.setFromNormalAndCoplanarPoint(g.n.clone().applyQuaternion(g.quaternion),g.position);if((g.life-=dt)<0){scene.remove(g);pieces.splice(i,1)}}
  if(R.xr.isPresenting){rig.updateMatrixWorld();const head=cam.getWorldPosition(V()),move=V();let n=0;
   const goals=ctr.map(g=>g.getWorldPosition(V()).sub(head).multiplyScalar(ARM).add(head));
-  hand.forEach((h,i)=>{if(h.reset){h.pos.copy(goals[i]);h.reset=false;h.touch=false;h.grab=false}const goal=goals[i],was=h.touch,pad=ctr[i].src?.gamepad;h.slick=false;
+  hand.forEach((h,i)=>{if(h.reset){h.pos.copy(goals[i]);h.reset=false;h.last=null;h.touch=false;h.grab=false}const goal=goals[i],was=h.touch,pad=ctr[i].src?.gamepad;h.slick=false;const loc=goal.clone().sub(rig.position),d=loc.clone().sub(h.last||loc);h.last=loc;
    if(!pad?.buttons[0]?.pressed)h.grab=false;else if(!h.grab){const q=h.pos.clone();if(collide(q,.22)&&grippy)h.grab=true}
    if(h.grab)h.touch=true;else{
     if(h.pos.distanceTo(goal)>1.2)h.pos.copy(goal);
@@ -203,8 +203,10 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.03);
     const q=p.clone(),hit=collide(q,.115);h.touch=false;h.slick=hit;
     if(hit){const n=q.sub(p).normalize(),push=p.clone().sub(goal);
      if(n.y>.5&&grippy){h.touch=true;if(was){const t=prev.sub(p);t.addScaledVector(n,-t.dot(n));p.addScaledVector(t,FRICTION)}}
-     else if(push.lengthSq()>1e-6){moveBody(push);const sp=Math.min(push.length()/dt,MAX*.6);
-      if(sp>1.2){vel.addScaledVector(n,Math.max(0,sp-vel.dot(n)));if(Math.abs(n.y)<.5)vel.y=Math.max(vel.y,sp*.9)}}}
+     else{moveBody(push);
+      vel.addScaledVector(n,-Math.min(0,vel.dot(n))); // hitting a wall only stops you
+      const sp=Math.min(-d.dot(n)/dt,MAX*.6); // your own arm speed into the wall
+      if(sp>1.5){vel.addScaledVector(n,Math.max(0,sp-vel.dot(n)));if(d.y<0)vel.y=Math.max(vel.y,Math.min(-d.y/dt,MAX*.6))}}}
     h.pos.copy(p)}
    if(h.touch&&!was){sfx(150,.09,.25);pad?.hapticActuators?.[0]?.pulse(.5,30)}if(h.touch){move.add(h.pos.clone().sub(goal));n++}});
   if(n){move.divideScalar(n);vel.lerp(move.clone().divideScalar(dt).clampLength(0,MAX*.85),.4);moveBody(move)}
