@@ -7,11 +7,11 @@
 import * as T from 'three';
 import {mergeGeometries} from 'a/utils/BufferGeometryUtils.js';
 import {VRButton} from 'a/webxr/VRButton.js';
-const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), ARM=1, BOOST=1.35, MAX=13;
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), ARM=1, BOOST=1.35, MAX=13, FRICTION=.9, SLIP=.8;
 const R=new T.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.xr.enabled=true;R.localClippingEnabled=true;
 document.body.append(R.domElement,VRButton.createButton(R));
-const scene=new T.Scene();scene.background=new T.Color(0x9fd8ef);scene.fog=new T.Fog(0x9fd8ef,40,150);
-const cam=new T.PerspectiveCamera(75,innerWidth/innerHeight,.05,300), rig=new T.Group();rig.add(cam);scene.add(rig);
+const scene=new T.Scene();scene.background=new T.Color(0x9fd8ef);scene.fog=new T.Fog(0x9fd8ef,60,420);
+const cam=new T.PerspectiveCamera(75,innerWidth/innerHeight,.05,700), rig=new T.Group();rig.add(cam);scene.add(rig);
 scene.add(new T.HemisphereLight(0xffffff,0x446633,1.6));const sun=new T.DirectionalLight(0xfff0cc,1.8);sun.position.set(3,8,2);scene.add(sun);
 
 // seeded jitter: every player gets the same map
@@ -22,12 +22,12 @@ function jitter(g,a){const p=g.attributes.position,m={};for(let i=0;i<p.count;i+
 function add(g,c,x,y,z,par=scene){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);par.add(m);return m}
 const solids=[];
 function chunk(x,y,z,w,h,d,c){add(jitter(new T.BoxGeometry(w,h,d,3,3,3),.18),c,x,y,z);solids.push(new T.Box3(V(x-w/2,y-h/2,z-d/2),V(x+w/2,y+h/2,z+d/2)))}
-function tree(x,z,h){chunk(x,h/2,z,1,h,1,0x7a5230);for(let i=0;i<3;i++){const w=2.8-i*.6,y=h+.8+i*1.1;add(jitter(new T.ConeGeometry(w,2,7,2),.5),0x2f8f46+i*0x061000,x,y,z);solids.push(new T.Box3(V(x-w*.65,y-1,z-w*.65),V(x+w*.65,y,z+w*.65)),new T.Box3(V(x-w*.3,y,z-w*.3),V(x+w*.3,y+.8,z+w*.3)))}}
+function tree(x,z,h){chunk(x,h/2,z,1,h,1,0x7a5230);for(let i=0;i<3;i++){const w=2.8-i*.6,y=h+.8+i*1.1;add(jitter(new T.ConeGeometry(w,2,7,2),.5),0x2f8f46+i*0x061000,x,y,z);solids.push({cone:true,x,y:y-1,z,r:w+.1,h:2})}}
 
 // map
 chunk(0,-1,0,120,2,120,0x5da83f);
 for(let i=-55;i<=55;i+=10)for(const[x,z]of[[i,-60],[i,60],[-60,i],[60,i]])chunk(x,14+rnd()*2,z,11,32,11,0x8b8178);
-for(let i=0;i<90;i++){const x=rnd()*104-52,z=rnd()*104-52;if(Math.hypot(x,z)>10&&Math.hypot(x,z+42)>13)tree(x,z,4+rnd()*9)}
+for(let i=0;i<90;i++){const x=rnd()*104-52,z=rnd()*104-52;if(Math.hypot(x,z)>10&&!(Math.abs(x)<15&&z<-22))tree(x,z,4+rnd()*9)}
 for(let i=0;i<14;i++)chunk(8+i*2.2,.5+i*.35,-6+Math.sin(i)*2,1.4,1+i*.7,1.4,0xa8a29a); // pillar hop
 for(let i=0;i<8;i++){chunk(-12-i*3,3,-4+(i%2)*1.5,2,6,.8,0xc0764a);chunk(-12-i*3,3,4-(i%2)*1.5,2,6,.8,0xc0764a)} // wall canyon
 for(let i=0;i<28;i++){const a=i*.55;chunk(Math.cos(a)*5,1+i*.6,22+Math.sin(a)*5,2.2,.5,2.2,0xd2b35c)} // sky spiral
@@ -72,20 +72,16 @@ for(const[x,z]of[[-34,-20],[-38,34],[8,38]]){chunk(x-2,11,z,1,22,5,0xc0764a);chu
 for(let i=0;i<24;i++){const a=i*.5,d=14+i%3*4,y=9+i*.8;chunk(Math.cos(a)*d,y,Math.sin(a)*d,3,.8,3,0x8b8178);chunk(Math.cos(a)*d,y+.5,Math.sin(a)*d,3.2,.3,3.2,0x5da83f)}
 
 // great tower: slick core, wooden holds
-chunk(0,30,-42,10,60,10,0x46506e);solids.at(-1).slick=true;
-for(let i=0;i<58;i++){const t=(i*2.5+4)%48,side=t/12|0,o=t%12-6,y=1+i,
- [x,z]=[[o,6.2],[6.2,-o],[-o,-6.2],[-6.2,o]][side];
- if(i%14===13)chunk(x*1.1,y,-42+z*1.1,4,.5,4,0x3f9a4a);
- else if(i%9===5)chunk(x,y+.4,-42+z,.5,2.2,.5,0xd2b35c);
- else chunk(x,y,-42+z,2.2,.4,2.2,0xa9713d)}
-chunk(0,60.3,-42,15,.6,15,0xd2b35c);
-chunk(0,63,-42,.3,5,.3,0x7a5230);chunk(1.3,64.7,-42,2.4,1.4,.15,0xd94a43);
+chunk(0,75,-40,20,150,20,0x46506e);solids.at(-1).slick=true;
+for(let i=0;i<147;i++){const t=(i*2.5+11)%88,side=t/22|0,o=t%22-11,y=1+i,[x,z]=[[o,11.4],[11.4,-o],[-o,-11.4],[-11.4,o]][side];
+ if(i%12===11)chunk(x*1.08,y,-40+z*1.08,5,.5,5,0x3f9a4a);else chunk(x,y,-40+z,2.6,.5,2.6,0xa9713d)}
+chunk(0,150.3,-40,28,.6,28,0xd2b35c);chunk(0,156,-40,.6,11,.6,0x7a5230);chunk(3,160,-40,5.5,3,.3,0xd94a43);
 
 // landmarks
 for(let i=0;i<22;i++){const a=i/22*6.283,h=25+rnd()*25,x=Math.cos(a)*92,z=Math.sin(a)*92;
  add(jitter(new T.ConeGeometry(22,h,9,4),4),0x6f8f8a,x,h/2-2,z);add(jitter(new T.ConeGeometry(7,h*.32,9,2),1.5),0xf4f8fb,x,h*.85-1,z)}
 // giant mushroom hop
-for(const[x,z,h]of[[20,14,2],[25,18,3.5],[31,17,5],[35,23,6.5],[30,29,8]]){chunk(x,h/2,z,.9,h,.9,0xf1e6c8);chunk(x,h,z,3.2,.5,3.2,0xd94a43);
+for(const[x,z,h]of[[20,14,2],[25,18,3.5],[31,17,5],[35,23,6.5],[30,29,8]]){chunk(x,h/2,z,.9,h,.9,0xf1e6c8);chunk(x,h,z,3.2,.5,3.2,0xd94a43);solids.push({cone:true,x,y:h+.2,z,r:1.9,h:1.3});
  add(jitter(new T.SphereGeometry(1.9,10,5,0,6.3,0,1.2),.15),0xe8554b,x,h-.45,z);for(let i=0;i<5;i++)add(jitter(new T.IcosahedronGeometry(.16,0),.04),0xfff4dd,x+Math.cos(i*1.3),h+1,z+Math.sin(i*1.3))}
 // temple ruins
 for(const x of[-26,-20,-14])for(const z of[14,22]){const h=3+rnd()*3;chunk(x,h/2,z,1.2,h,1.2,0xb9b4a2);chunk(x,h+.2,z,1.8,.4,1.8,0x8f9b7a)}
@@ -148,7 +144,12 @@ const ctr=[0,1].map(i=>{const g=R.xr.getControllerGrip(i);rig.add(g);g.addEventL
 const hand=[0,1].map(()=>({pos:V(),touch:false,tip:V()}));
 const vel=V();let turned=false,clock=new T.Clock(),netT=0;
 function respawn(){rig.position.set(Math.random()*4-2,1,4);vel.set(0,0,0);hand.forEach(h=>h.reset=true)}respawn();
-const tv=V();let grippy=false;function collide(p,r){let hit=false;grippy=false;for(const b of solids){if(b.distanceToPoint(p)>=r)continue;if(!b.slick||p.y>b.max.y-.02)grippy=true;const c=b.clampPoint(p,tv),d=p.distanceTo(c);if(d>=r)continue;hit=true;
+const tv=V();let grippy=false;function coneHit(p,r,c){const dx=p.x-c.x,dz=p.z-c.z,y=p.y-c.y,R=c.r,H=c.h;if(Math.abs(dx)>R+r||Math.abs(dz)>R+r||y<-r||y>H+r)return false;
+ const q=Math.hypot(dx,dz)||1e-6,t=Math.max(0,Math.min(1,((R-q)*R+y*H)/(R*R+H*H))),sx=R-R*t,sy=H*t,bx=Math.min(q,R),
+ side=Math.hypot(q-sx,y-sy),base=Math.hypot(q-bx,y),inside=y>0&&y<H*(1-q/R);
+ let cx=sx,cy=sy,d=side;if(base<side){cx=bx;cy=0;d=base}if(!inside&&d>=r)return false;
+ const k=(inside?-r:r)/(d||1e-6),nq=cx+(q-cx)*k,ny=cy+(y-cy)*k;p.set(c.x+dx/q*nq,c.y+ny,c.z+dz/q*nq);return true}
+function collide(p,r){let hit=false;grippy=false;for(const b of solids){if(b.cone){if(coneHit(p,r,b))hit=grippy=true;continue}if(b.distanceToPoint(p)>=r)continue;if(!b.slick||p.y>b.max.y-.02)grippy=true;const c=b.clampPoint(p,tv),d=p.distanceTo(c);if(d>=r)continue;hit=true;
  if(d>1e-5)p.sub(c).setLength(r).add(c);else{let best=1e9,ax,val;for(const k of['x','y','z'])for(const[e,s]of[[b.min[k],-r],[b.max[k],r]]){const q=Math.abs(p[k]-e);if(q<best){best=q;ax=k;val=e+s}}p[ax]=val}}return hit}
 function moveBody(delta){const n=Math.ceil(delta.length()/.1)||1,s=delta.clone().divideScalar(n);
  for(let i=0;i<n;i++){rig.position.add(s);for(const[dy,r]of[[0,.2],[-.5,.3]]){rig.updateMatrixWorld();const h=cam.getWorldPosition(V());h.y+=dy;const o=h.clone();if(collide(h,r)){h.sub(o);rig.position.add(h);const l=h.normalize(),v=vel.dot(l);if(v<0)vel.addScaledVector(l,-v);if(l.y>.7){vel.x*=.92;vel.z*=.92}}}}}
@@ -159,14 +160,15 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.03);
   g.plane.setFromNormalAndCoplanarPoint(g.n.clone().applyQuaternion(g.quaternion),g.position);if((g.life-=dt)<0){scene.remove(g);pieces.splice(i,1)}}
  if(R.xr.isPresenting){rig.updateMatrixWorld();const head=cam.getWorldPosition(V()),move=V();let n=0;
   const goals=ctr.map(g=>g.getWorldPosition(V()).sub(head).multiplyScalar(ARM).add(head));
-  hand.forEach((h,i)=>{if(h.reset){h.pos.copy(goals[i]);h.reset=false;h.last=null;h.grab=false}const goal=goals[i],was=h.touch,pad=ctr[i].src?.gamepad,grab=!!pad?.buttons[0]?.pressed;h.touch=false;
-   const loc=goal.clone().sub(rig.position),d=loc.clone().sub(h.last||loc);h.last=loc;let held=false;
-   if(!grab)h.grab=false;else if(!h.grab){const q=(was?h.pos:goal).clone();if(was||(collide(q,.25)&&grippy)){h.pos.copy(q);h.grab=true}}
-   if(h.grab)held=true;else if(was){const q=h.pos.clone();if(collide(q,.14))held=d.dot(q.sub(h.pos).normalize())<.0015&&collide(goal.clone(),.16)}
-   if(!h.grab&&h.pos.distanceTo(goal)>(was?1.2:3))h.pos.copy(goal),held=false;
-   if(held)h.touch=true;else{const p=h.pos.clone(),st=goal.clone().sub(p),k=Math.ceil(st.length()/.08)||1;st.divideScalar(k);
-    for(let j=0;j<k&&!h.touch;j++){p.add(st);const hit=collide(p,.1);h.touch=hit&&grippy;h.slick=hit&&!grippy}h.pos.copy(p)}
-   if(h.touch&&!was){sfx(150,.09,.25);pad?.hapticActuators?.[0]?.pulse(.5,30)}if(h.touch){move.add(h.pos.clone().sub(goal));n++}});
+  hand.forEach((h,i)=>{if(h.reset){h.pos.copy(goals[i]);h.reset=false;h.touch=false}const goal=goals[i],was=h.touch,pad=ctr[i].src?.gamepad;h.slip=0;
+   if(h.pos.distanceTo(goal)>1.2)h.pos.copy(goal);
+   const prev=h.pos.clone(),p=h.pos.clone(),st=goal.clone().sub(p),k=Math.ceil(st.length()/.08)||1;st.divideScalar(k);
+   for(let j=0;j<k;j++){p.add(st);collide(p,.1)}
+   const q=p.clone(),hit=collide(q,.115);h.touch=hit&&grippy;h.slick=hit&&!grippy;
+   if(h.touch){const n=q.sub(p).normalize();if(was){const t=prev.sub(p);t.addScaledVector(n,-t.dot(n));p.addScaledVector(t,FRICTION)}
+    if(Math.abs(n.y)<.5)h.slip=SLIP}
+   h.pos.copy(p);
+   if(h.touch&&!was){sfx(150,.09,.25);pad?.hapticActuators?.[0]?.pulse(.5,30)}if(h.touch){move.add(h.pos.clone().sub(goal));move.y-=h.slip*dt;n++}});
   if(n){move.divideScalar(n);vel.lerp(move.clone().divideScalar(dt).clampLength(0,MAX*.85),.4);moveBody(move)}
   else{if(me.was&&vel.length()>1.5)vel.multiplyScalar(BOOST).clampLength(0,MAX);vel.y-=9.8*dt;moveBody(vel.clone().multiplyScalar(dt))}
   me.was=n>0;if(rig.position.y<-10)respawn();
