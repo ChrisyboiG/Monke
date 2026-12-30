@@ -107,8 +107,12 @@ const birds=[...Array(9)].map((_,i)=>{const b=new T.Group();scene.add(b);b.w=[-1
  add(jitter(new T.IcosahedronGeometry(.18,0),.04),0x333333,0,0,0,b);return b});
 let chirp=3;
 // downloaded nature models
-let ms=99;const mr=()=>(ms=ms*16807%2147483647)/2147483647;
+// fixed layout: trees on an even grid, small things on an even spread
+const clear=(x,z)=>Math.hypot(x,z)>=9&&!(Math.abs(x)<15&&z<-22),spots=[];
+for(let x=-48;x<49;x+=9.6)for(let z=-48;z<49;z+=9.6)if(clear(x,z))spots.push([x,z]);
+let nTree=0,nSmall=0;
 async function model(name,count,hMin,hMax,solid){
+ const places=[];while(places.length<count){let p,n;if(hMin>=5){n=nTree++;p=spots[n*41%spots.length]}else{n=nSmall++;p=[(n*.7549%1)*104-52,(n*.5698%1)*104-52];if(!clear(...p))continue}places.push([...p,n])}
  await new Promise(done=>setTimeout(done)); // wait for collision code below
  const[objText,mtlText]=MODELS[name],mtl=new MTLLoader().parse(mtlText,'');mtl.preload();
  const obj=new OBJLoader().setMaterials(mtl).parse(objText),parts=[];
@@ -119,8 +123,7 @@ async function model(name,count,hMin,hMax,solid){
  if(solid){const P=geo.attributes.position;for(let i=0;i<P.count;i+=3){const t=new T.Triangle(...[0,1,2].map(k=>V().fromBufferAttribute(P,i+k))),b=new T.Box3().setFromPoints([t.a,t.b,t.c]);
   for(let x=cell(b.min.x);x<=cell(b.max.x);x++)for(let y=cell(b.min.y);y<=cell(b.max.y);y++)for(let z=cell(b.min.z);z<=cell(b.max.z);z++){const k=key(x,y,z);grid.has(k)||grid.set(k,[]);grid.get(k).push(t)}}}
  const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide}),count),d=new T.Object3D();
- for(let i=0;i<count;i++){let x,z;do{x=mr()*104-52;z=mr()*104-52}while(Math.hypot(x,z)<9||(Math.abs(x)<15&&z<-22));
-  const s=(hMin+mr()*(hMax-hMin))/box.max.y,ry=mr()*6.28;d.position.set(x,0,z);d.rotation.y=ry;d.scale.setScalar(s);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);
+ for(let i=0;i<count;i++){const[x,z,n]=places[i],s=(hMin+(n*.618%1)*(hMax-hMin))/box.max.y,ry=n*2.4%6.28;d.position.set(x,0,z);d.rotation.y=ry;d.scale.setScalar(s);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);
   if(solid)solids.push({grid,box,s,ry,pos:V(x,0,z)})}
  scene.add(mesh)}
 for(const a of[['PineTree_1',14,6,13],['PineTree_3',12,6,12],['CommonTree_1',12,5,10],['CommonTree_3',10,5,10],['Willow_3',7,5,9],['BirchTree_2',10,6,11],
