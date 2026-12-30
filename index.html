@@ -109,6 +109,7 @@ let chirp=3;
 // downloaded nature models
 let ms=99;const mr=()=>(ms=ms*16807%2147483647)/2147483647;
 async function model(name,count,hMin,hMax,solid){
+ await new Promise(done=>setTimeout(done)); // wait for collision code below
  const[objText,mtlText]=MODELS[name],mtl=new MTLLoader().parse(mtlText,'');mtl.preload();
  const obj=new OBJLoader().setMaterials(mtl).parse(objText),parts=[];
  obj.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,m=[o.material].flat(),n=g.attributes.position.count,C=new Float32Array(n*3);
