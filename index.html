@@ -6,8 +6,10 @@
 <script type=module>
 import * as T from 'three';
 import {mergeGeometries} from 'a/utils/BufferGeometryUtils.js';
+import {OBJLoader} from 'a/loaders/OBJLoader.js';
+import {MTLLoader} from 'a/loaders/MTLLoader.js';
 import {VRButton} from 'a/webxr/VRButton.js';
-const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), ARM=1, BOOST=1.35, MAX=13, FRICTION=.9, SLIP=.8;
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), ARM=1, BOOST=1.35, MAX=13, FRICTION=.9;
 const R=new T.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.xr.enabled=true;R.localClippingEnabled=true;
 document.body.append(R.domElement,VRButton.createButton(R));
 const scene=new T.Scene();scene.background=new T.Color(0x9fd8ef);scene.fog=new T.Fog(0x9fd8ef,60,420);
@@ -22,12 +24,9 @@ function jitter(g,a){const p=g.attributes.position,m={};for(let i=0;i<p.count;i+
 function add(g,c,x,y,z,par=scene){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);par.add(m);return m}
 const solids=[];
 function chunk(x,y,z,w,h,d,c){add(jitter(new T.BoxGeometry(w,h,d,3,3,3),.18),c,x,y,z);solids.push(new T.Box3(V(x-w/2,y-h/2,z-d/2),V(x+w/2,y+h/2,z+d/2)))}
-function tree(x,z,h){chunk(x,h/2,z,1,h,1,0x7a5230);for(let i=0;i<3;i++){const w=2.8-i*.6,y=h+.8+i*1.1;add(jitter(new T.ConeGeometry(w,2,7,2),.5),0x2f8f46+i*0x061000,x,y,z);solids.push({cone:true,x,y:y-1,z,r:w+.1,h:2})}}
-
 // map
 chunk(0,-1,0,120,2,120,0x5da83f);
 for(let i=-55;i<=55;i+=10)for(const[x,z]of[[i,-60],[i,60],[-60,i],[60,i]])chunk(x,14+rnd()*2,z,11,32,11,0x8b8178);
-for(let i=0;i<90;i++){const x=rnd()*104-52,z=rnd()*104-52;if(Math.hypot(x,z)>10&&!(Math.abs(x)<15&&z<-22))tree(x,z,4+rnd()*9)}
 for(let i=0;i<14;i++)chunk(8+i*2.2,.5+i*.35,-6+Math.sin(i)*2,1.4,1+i*.7,1.4,0xa8a29a); // pillar hop
 for(let i=0;i<8;i++){chunk(-12-i*3,3,-4+(i%2)*1.5,2,6,.8,0xc0764a);chunk(-12-i*3,3,4-(i%2)*1.5,2,6,.8,0xc0764a)} // wall canyon
 for(let i=0;i<28;i++){const a=i*.55;chunk(Math.cos(a)*5,1+i*.6,22+Math.sin(a)*5,2.2,.5,2.2,0xd2b35c)} // sky spiral
@@ -46,12 +45,16 @@ function monke(color){const root=new T.Group(),top=new T.Group(),bot=new T.Group
  const torso=new T.Group(),hips=new T.Group();top.add(torso);bot.add(hips);blob(.3,color,0,-.38,.05,torso,1.2,1,.8);blob(.22,color,0,-.68,.07,hips);for(const s of[-1,1])blob(.12,color,s*.17,-.85,0,hips,1,1.3,1);
  const hands=[0,1].map(()=>{const h=new T.Group();top.add(h);blob(.11,0x333333,0,0,0,h);const sw=sword();h.add(sw);
   const arm=add(jitter(new T.CylinderGeometry(.07,.11,1,6,3),.03),color,0,0,0,top);return{h,sw,arm}});
+ torso.scale.setScalar(.7);hips.scale.setScalar(.7);
+ for(const e of[-1,1]){blob(.045,0xffffff,e*.08,.05,-.19,head,1,1,.5);blob(.07,0x222222,e*.08,.11,-.18,head,1.3,.3,.5)}
+ blob(.2,0xc9a38a,0,-.4,-.14,torso,1.1,1,.5);
+ for(const a of hands)for(let k=-1;k<2;k++)blob(.04,0x222222,k*.06,-.02,-.11,a.h,1,1,1.5);
  return{root,top,bot,torso,hips,head,hands,dead:0}}
-function arms(m){const f=V(0,0,-1).applyQuaternion(m.head.quaternion),yaw=Math.atan2(-f.x,-f.z);m.torso.rotation.y=m.hips.rotation.y=yaw;m.hands.forEach((a,i)=>{const s=V(i?.32:-.32,-.28,0).applyAxisAngle(V(0,1,0),yaw),d=a.h.position.clone().sub(s);
+function arms(m){const f=V(0,0,-1).applyQuaternion(m.head.quaternion),yaw=Math.atan2(-f.x,-f.z);m.torso.rotation.y=m.hips.rotation.y=yaw;m.hands.forEach((a,i)=>{const s=V(i?.24:-.24,-.2,0).applyAxisAngle(V(0,1,0),yaw),d=a.h.position.clone().sub(s);
  a.arm.position.copy(s).addScaledVector(d,.5);a.arm.scale.y=d.length()||.01;a.arm.quaternion.setFromUnitVectors(V(0,-1,0),d.normalize())})}
 
 // dummies to practise on
-const dummies=[-3,0,3].map((x,i)=>{const m=monke(0xb55252);m.root.position.set(x,1,-6);m.head.rotation.y=Math.PI;m.hands.forEach((a,j)=>a.h.position.set(j?-.5:.5,-.7,0));arms(m);m.id='d'+i;return m});
+const dummies=[-3,0,3].map((x,i)=>{const m=monke(0xb55252);m.root.position.set(x,.72,-6);m.head.rotation.y=Math.PI;m.hands.forEach((a,j)=>a.h.position.set(j?-.5:.5,-.7,0));arms(m);m.id='d'+i;return m});
 
 // scenery
 {const g=new T.SphereGeometry(200,24,12),p=g.attributes.position,c=[];const lo=new T.Color(0xcdeef5),hi=new T.Color(0x3f86d6);
@@ -60,10 +63,6 @@ const dummies=[-3,0,3].map((x,i)=>{const m=monke(0xb55252);m.root.position.set(x
 for(let i=0;i<14;i++){const x=rnd()*160-80,z=rnd()*160-80;for(let j=0;j<3;j++)add(jitter(new T.IcosahedronGeometry(3+rnd()*2,1),1.2),0xffffff,x+j*3.5,35+rnd()*3,z).scale.y=.5}
 function scatter(geo,color,count,y){const m=new T.InstancedMesh(geo,mat(color),count),o=new T.Object3D();
  for(let i=0;i<count;i++){o.position.set(rnd()*104-52,y,rnd()*104-52);o.rotation.y=rnd()*6;o.scale.setScalar(.6+rnd());o.updateMatrix();m.setMatrixAt(i,o.matrix)}scene.add(m)}
-scatter(jitter(new T.ConeGeometry(.12,.4,4,2),.08),0x78c850,900,.18);
-scatter(jitter(new T.IcosahedronGeometry(.3,0),.15),0x9a9690,80,.1);
-scatter(jitter(new T.IcosahedronGeometry(.1,0),.03),0xffd23f,200,.2);
-scatter(jitter(new T.IcosahedronGeometry(.09,0),.03),0xff6fa5,200,.2);
 
 // tall stuff
 chunk(28,17,-30,4,34,4,0x7a5230);for(let i=0;i<30;i++){const a=i*.8;chunk(28+Math.cos(a)*3.6,1.5+i*1.1,-30+Math.sin(a)*3.6,2,.4,2,0xa9713d)}
@@ -97,9 +96,34 @@ for(let i=0;i<16;i++){const x=(i%2?2.5:-2.5),z=1-Math.floor(i/2)*3.5;add(new T.C
 for(const m of scene.children)if(m.isInstancedMesh&&m.count===80){const o=new T.Matrix4(),p=V(),q=new T.Quaternion(),k=V();for(let i=0;i<80;i++){m.getMatrixAt(i,o);o.decompose(p,q,k);solids.push(new T.Box3().setFromCenterAndSize(p,k.multiplyScalar(.5)))}}
 for(let i=0;i<16;i++){const x=i%2?2.5:-2.5,z=1-Math.floor(i/2)*3.5;solids.push(new T.Box3(V(x-.1,0,z-.1),V(x+.1,1.5,z+.1)))}
 // merge scenery so the Quest keeps its frame rate
-{const by={};for(const m of[...scene.children])if(m.isMesh&&!m.isInstancedMesh&&m.material.isMeshLambertMaterial){m.updateMatrix();const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();g.deleteAttribute('uv');g.applyMatrix4(m.matrix);
+{const by={};for(const m of[...scene.children])if(m.isMesh&&!m.isInstancedMesh&&m.material.isMeshLambertMaterial){m.updateMatrix();const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();g.deleteAttribute('uv');g.applyMatrix4(m.matrix);{const P=g.attributes.position,N=g.attributes.normal,C=[],c=m.material.color;
+ for(let i=0;i<P.count;i+=3){const f=.88+rnd()*.24;for(let j=i;j<i+3;j++){const a=f*(Math.abs(N.getY(j))<.5?.72+Math.min(.28,Math.max(0,P.getY(j))*.12):1);C.push(c.r*a,c.g*a,c.b*a)}}
+ g.setAttribute('color',new T.Float32BufferAttribute(C,3))}
  const k=m.material.color.getHex()+'_'+m.material.emissive.getHex();(by[k]??={mat:m.material,list:[]}).list.push(g);scene.remove(m)}
- for(const{mat,list}of Object.values(by))scene.add(new T.Mesh(mergeGeometries(list),mat))}
+ for(const{mat,list}of Object.values(by)){mat.color.set(0xffffff);mat.vertexColors=true;scene.add(new T.Mesh(mergeGeometries(list),mat))}}
+
+const birds=[...Array(9)].map((_,i)=>{const b=new T.Group();scene.add(b);b.w=[-1,1].map(e=>{const w=new T.Group();b.add(w);add(jitter(new T.ConeGeometry(.18,.9,4),.05),[0xffffff,0xff7043,0x3d7bd9][i%3],e*.45,0,0,w).rotation.z=-e*1.57;return w});
+ add(jitter(new T.IcosahedronGeometry(.18,0),.04),0x333333,0,0,0,b);return b});
+let chirp=3;
+// downloaded nature models
+let ms=99;const mr=()=>(ms=ms*16807%2147483647)/2147483647;
+async function model(name,count,hMin,hMax,solid){
+ const mtl=await new MTLLoader().setPath('models/').loadAsync(name+'.mtl');mtl.preload();
+ const obj=await new OBJLoader().setMaterials(mtl).setPath('models/').loadAsync(name+'.obj'),parts=[];
+ obj.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,m=[o.material].flat(),n=g.attributes.position.count,C=new Float32Array(n*3);
+  for(const gr of g.groups.length?g.groups:[{start:0,count:n,materialIndex:0}])for(let i=gr.start;i<gr.start+gr.count;i++)m[gr.materialIndex].color.toArray(C,i*3);
+  g.setAttribute('color',new T.BufferAttribute(C,3));g.deleteAttribute('uv');if(!g.attributes.normal)g.computeVertexNormals();g.clearGroups();parts.push(g)});
+ const geo=mergeGeometries(parts);geo.computeBoundingBox();const box=geo.boundingBox,grid=new Map();
+ if(solid){const P=geo.attributes.position;for(let i=0;i<P.count;i+=3){const t=new T.Triangle(...[0,1,2].map(k=>V().fromBufferAttribute(P,i+k))),b=new T.Box3().setFromPoints([t.a,t.b,t.c]);
+  for(let x=cell(b.min.x);x<=cell(b.max.x);x++)for(let y=cell(b.min.y);y<=cell(b.max.y);y++)for(let z=cell(b.min.z);z<=cell(b.max.z);z++){const k=key(x,y,z);grid.has(k)||grid.set(k,[]);grid.get(k).push(t)}}}
+ const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide}),count),d=new T.Object3D();
+ for(let i=0;i<count;i++){let x,z;do{x=mr()*104-52;z=mr()*104-52}while(Math.hypot(x,z)<9||(Math.abs(x)<15&&z<-22));
+  const s=(hMin+mr()*(hMax-hMin))/box.max.y,ry=mr()*6.28;d.position.set(x,0,z);d.rotation.y=ry;d.scale.setScalar(s);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);
+  if(solid)solids.push({grid,box,s,ry,pos:V(x,0,z)})}
+ scene.add(mesh)}
+for(const a of[['PineTree_1',14,6,13],['PineTree_3',12,6,12],['CommonTree_1',12,5,10],['CommonTree_3',10,5,10],['Willow_3',7,5,9],['BirchTree_2',10,6,11],
+ ['Rock_Moss_1',25,.6,2.5],['Rock_Moss_3',25,.6,2],['Bush_1',30,.6,1.4],['BushBerries_1',20,.6,1.2],['TreeStump_Moss',12,.5,1],['WoodLog_Moss',10,.5,.9],
+ ['Grass',350,.25,.55,false],['Flowers',120,.3,.6,false]])model(...a.slice(0,4),a[4]??true).catch(e=>info.textContent='Model failed: '+a[0]+' '+e.message);
 
 // effects
 function sfx(freq,dur,vol,type='triangle'){const a=listener.context,o=a.createOscillator(),g=a.createGain(),t=a.currentTime;
@@ -149,10 +173,15 @@ const tv=V();let grippy=false;function coneHit(p,r,c){const dx=p.x-c.x,dz=p.z-c.
  side=Math.hypot(q-sx,y-sy),base=Math.hypot(q-bx,y),inside=y>0&&y<H*(1-q/R);
  let cx=sx,cy=sy,d=side;if(base<side){cx=bx;cy=0;d=base}if(!inside&&d>=r)return false;
  const k=(inside?-r:r)/(d||1e-6),nq=cx+(q-cx)*k,ny=cy+(y-cy)*k;p.set(c.x+dx/q*nq,c.y+ny,c.z+dz/q*nq);return true}
-function collide(p,r){let hit=false;grippy=false;for(const b of solids){if(b.cone){if(coneHit(p,r,b))hit=grippy=true;continue}if(b.distanceToPoint(p)>=r)continue;if(!b.slick||p.y>b.max.y-.02)grippy=true;const c=b.clampPoint(p,tv),d=p.distanceTo(c);if(d>=r)continue;hit=true;
+const UP=V(0,1,0),lq=V(),cp=V(),key=(x,y,z)=>(x+99)*40000+(y+99)*200+z+99,cell=v=>Math.floor(v*4);
+function meshHit(p,r,b){lq.copy(p).sub(b.pos).applyAxisAngle(UP,-b.ry).divideScalar(b.s);const d=r/b.s;if(b.box.distanceToPoint(lq)>=d)return false;let hit=false;
+ for(let x=cell(lq.x-d);x<=cell(lq.x+d);x++)for(let y=cell(lq.y-d);y<=cell(lq.y+d);y++)for(let z=cell(lq.z-d);z<=cell(lq.z+d);z++)for(const t of b.grid.get(key(x,y,z))||[]){
+  t.closestPointToPoint(lq,cp);const l=lq.distanceTo(cp);if(l<d&&l>1e-6){lq.sub(cp).setLength(d).add(cp);hit=true}}
+ if(hit)p.copy(lq).multiplyScalar(b.s).applyAxisAngle(UP,b.ry).add(b.pos);return hit}
+function collide(p,r){let hit=false;grippy=false;for(const b of solids){if(b.grid){if(meshHit(p,r,b))hit=grippy=true;continue}if(b.cone){if(coneHit(p,r,b))hit=grippy=true;continue}if(b.distanceToPoint(p)>=r)continue;if(!b.slick||p.y>b.max.y-.02)grippy=true;const c=b.clampPoint(p,tv),d=p.distanceTo(c);if(d>=r)continue;hit=true;
  if(d>1e-5)p.sub(c).setLength(r).add(c);else{let best=1e9,ax,val;for(const k of['x','y','z'])for(const[e,s]of[[b.min[k],-r],[b.max[k],r]]){const q=Math.abs(p[k]-e);if(q<best){best=q;ax=k;val=e+s}}p[ax]=val}}return hit}
 function moveBody(delta){const n=Math.ceil(delta.length()/.1)||1,s=delta.clone().divideScalar(n);
- for(let i=0;i<n;i++){rig.position.add(s);for(const[dy,r]of[[0,.2],[-.5,.3]]){rig.updateMatrixWorld();const h=cam.getWorldPosition(V());h.y+=dy;const o=h.clone();if(collide(h,r)){h.sub(o);rig.position.add(h);const l=h.normalize(),v=vel.dot(l);if(v<0)vel.addScaledVector(l,-v);if(l.y>.7){vel.x*=.92;vel.z*=.92}}}}}
+ for(let i=0;i<n;i++){rig.position.add(s);for(const[dy,r]of[[0,.15],[-.2,.18]]){rig.updateMatrixWorld();const h=cam.getWorldPosition(V());h.y+=dy;const o=h.clone();if(collide(h,r)){h.sub(o);rig.position.add(h);const l=h.normalize(),v=vel.dot(l);if(v<0)vel.addScaledVector(l,-v);if(l.y>.7){vel.x*=.92;vel.z*=.92}}}}}
 
 R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.03);
  for(const m of[...dummies,...Object.values(peers)])if(m.dead&&(m.dead+=dt)>3){m.dead=0;m.root.visible=true}
@@ -160,15 +189,19 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.03);
   g.plane.setFromNormalAndCoplanarPoint(g.n.clone().applyQuaternion(g.quaternion),g.position);if((g.life-=dt)<0){scene.remove(g);pieces.splice(i,1)}}
  if(R.xr.isPresenting){rig.updateMatrixWorld();const head=cam.getWorldPosition(V()),move=V();let n=0;
   const goals=ctr.map(g=>g.getWorldPosition(V()).sub(head).multiplyScalar(ARM).add(head));
-  hand.forEach((h,i)=>{if(h.reset){h.pos.copy(goals[i]);h.reset=false;h.touch=false}const goal=goals[i],was=h.touch,pad=ctr[i].src?.gamepad;h.slip=0;
-   if(h.pos.distanceTo(goal)>1.2)h.pos.copy(goal);
-   const prev=h.pos.clone(),p=h.pos.clone(),st=goal.clone().sub(p),k=Math.ceil(st.length()/.08)||1;st.divideScalar(k);
-   for(let j=0;j<k;j++){p.add(st);collide(p,.1)}
-   const q=p.clone(),hit=collide(q,.115);h.touch=hit&&grippy;h.slick=hit&&!grippy;
-   if(h.touch){const n=q.sub(p).normalize();if(was){const t=prev.sub(p);t.addScaledVector(n,-t.dot(n));p.addScaledVector(t,FRICTION)}
-    if(Math.abs(n.y)<.5)h.slip=SLIP}
-   h.pos.copy(p);
-   if(h.touch&&!was){sfx(150,.09,.25);pad?.hapticActuators?.[0]?.pulse(.5,30)}if(h.touch){move.add(h.pos.clone().sub(goal));move.y-=h.slip*dt;n++}});
+  hand.forEach((h,i)=>{if(h.reset){h.pos.copy(goals[i]);h.reset=false;h.touch=false;h.grab=false}const goal=goals[i],was=h.touch,pad=ctr[i].src?.gamepad;h.slick=false;
+   if(!pad?.buttons[0]?.pressed)h.grab=false;else if(!h.grab){const q=h.pos.clone();if(collide(q,.22)&&grippy)h.grab=true}
+   if(h.grab)h.touch=true;else{
+    if(h.pos.distanceTo(goal)>1.2)h.pos.copy(goal);
+    const prev=h.pos.clone(),p=h.pos.clone(),st=goal.clone().sub(p),k=Math.ceil(st.length()/.08)||1;st.divideScalar(k);
+    for(let j=0;j<k;j++){p.add(st);collide(p,.1)}
+    const q=p.clone(),hit=collide(q,.115);h.touch=false;h.slick=hit;
+    if(hit){const n=q.sub(p).normalize(),push=p.clone().sub(goal);
+     if(n.y>.5&&grippy){h.touch=true;if(was){const t=prev.sub(p);t.addScaledVector(n,-t.dot(n));p.addScaledVector(t,FRICTION)}}
+     else if(push.lengthSq()>1e-6){moveBody(push);const sp=Math.min(push.length()/dt,MAX*.6);
+      if(sp>1.2){vel.addScaledVector(n,Math.max(0,sp-vel.dot(n)));if(Math.abs(n.y)<.5)vel.y=Math.max(vel.y,sp*.9)}}}
+    h.pos.copy(p)}
+   if(h.touch&&!was){sfx(150,.09,.25);pad?.hapticActuators?.[0]?.pulse(.5,30)}if(h.touch){move.add(h.pos.clone().sub(goal));n++}});
   if(n){move.divideScalar(n);vel.lerp(move.clone().divideScalar(dt).clampLength(0,MAX*.85),.4);moveBody(move)}
   else{if(me.was&&vel.length()>1.5)vel.multiplyScalar(BOOST).clampLength(0,MAX);vel.y-=9.8*dt;moveBody(vel.clone().multiplyScalar(dt))}
   me.was=n>0;if(rig.position.y<-10)respawn();
@@ -183,10 +216,12 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.03);
    const local=tip.clone().sub(rig.position),prev=h.tip.clone().add(rig.position),swing=tip.clone().sub(prev),speed=swing.length()/dt;h.tip.copy(local);
    if(a.sw.visible&&speed>2){if(speed>6&&!h.swung)sfx(900,.15,.06,'sine');h.swung=speed>6;
     for(const m of[...dummies,...Object.values(peers)])for(let k=0;k<=5&&!m.dead;k++){const line=new T.Line3(base,prev.clone().lerp(tip,k/5));
-     for(const[y,rad]of[[0,.25],[-.42,.38],[-.8,.28]]){const c=m.root.position.clone();c.y+=y;const q=line.closestPointToPoint(c,true,V());
+     for(const[y,rad]of[[0,.25],[-.28,.3],[-.52,.22]]){const c=m.root.position.clone();c.y+=y;const q=line.closestPointToPoint(c,true,V());
       if(q.distanceTo(c)<rad){const n=line.delta(V()).cross(swing).normalize();if(!n.lengthSq())n.set(0,1,0);kill(m,q,n);send({t:'die',id:m.id,c:q.toArray(),n:n.toArray()});pad.hapticActuators?.[0]?.pulse(1,100);break}}}}});
   arms(me);
   if((netT+=dt)>.05){netT=0;send({p:head.toArray(),q:me.head.quaternion.toArray(),h:me.hands.map(a=>[a.h.position.toArray(),a.h.quaternion.toArray(),a.sw.visible])})}}
  for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.v.y-=12*dt;b.position.addScaledVector(b.v,dt);b.rotation.x+=8*dt;if((b.life-=dt)<0){scene.remove(b);bits.splice(i,1)}}
+ {const t=clock.elapsedTime;birds.forEach((b,i)=>{const a=t*.15+i*.7,d=14+i*4;b.position.set(Math.cos(a)*d,13+i*2+Math.sin(t+i),Math.sin(a)*d);b.rotation.y=-a+3.14;b.w.forEach((w,j)=>w.rotation.z=Math.sin(t*9+i)*(j?.6:-.6))});
+  if(R.xr.isPresenting&&(chirp-=dt)<0){chirp=2+Math.random()*5;sfx(2500+Math.random()*1500,.12,.03,'sine')}}
  R.render(scene,cam)});
 </script>
