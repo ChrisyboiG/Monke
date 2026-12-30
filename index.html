@@ -2,6 +2,7 @@
 <style>body{margin:0;font:18px sans-serif}#ui{position:fixed;top:10px;left:10px;background:#fff;color:#000;padding:10px;border-radius:8px}</style>
 <div id=ui>Room <input id=room value=jungle> <button id=join>Join</button> <span id=info></span></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="models.js?v=5"></script>
 <script type=importmap>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","a/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type=module>
 import * as T from 'three';
@@ -108,8 +109,8 @@ let chirp=3;
 // downloaded nature models
 let ms=99;const mr=()=>(ms=ms*16807%2147483647)/2147483647;
 async function model(name,count,hMin,hMax,solid){
- const mtl=await new MTLLoader().setPath('models/').loadAsync(name+'.mtl');mtl.preload();
- const obj=await new OBJLoader().setMaterials(mtl).setPath('models/').loadAsync(name+'.obj'),parts=[];
+ const[objText,mtlText]=MODELS[name],mtl=new MTLLoader().parse(mtlText,'');mtl.preload();
+ const obj=new OBJLoader().setMaterials(mtl).parse(objText),parts=[];
  obj.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,m=[o.material].flat(),n=g.attributes.position.count,C=new Float32Array(n*3);
   for(const gr of g.groups.length?g.groups:[{start:0,count:n,materialIndex:0}])for(let i=gr.start;i<gr.start+gr.count;i++)m[gr.materialIndex].color.toArray(C,i*3);
   g.setAttribute('color',new T.BufferAttribute(C,3));g.deleteAttribute('uv');if(!g.attributes.normal)g.computeVertexNormals();g.clearGroups();parts.push(g)});
